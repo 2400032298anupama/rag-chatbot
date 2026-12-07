@@ -24,3 +24,10 @@ Python, pypdf, sentence-transformers, google-genai (Gemini API)
 This is a core RAG pipeline (MVP). Planned: citations, a web UI (Streamlit), a vector database, and evaluation.
 ## Scope and next steps
 Core RAG pipeline with a Streamlit chat UI (`streamlit run app.py`). Planned: citations, a vector database, and evaluation.
+## Features
+- Upload your own PDF in the browser (Streamlit sidebar)
+- Answers only from the document, says "I don't know" otherwise
+- Source citations: page number, match score and the retrieved text
+
+## Scope and next steps
+Core RAG pipeline with a Streamlit UI (`streamlit run app.py`). Planned: a vector database, evaluation set, and support for scanned PDFs.
