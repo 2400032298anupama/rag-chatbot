@@ -8,11 +8,26 @@ st.title("RAG Chatbot: Chat with your PDF")
 
 
 @st.cache_resource
-def load_everything():
-    reader = PdfReader("test.pdf")
+def load_models():
+    return SentenceTransformer("all-MiniLM-L6-v2"), genai.Client()
+
+
+embedder, client = load_models()
+
+uploaded = st.sidebar.file_uploader("Upload a PDF", type="pdf")
+source = uploaded if uploaded is not None else "test.pdf"
+source_name = uploaded.name if uploaded is not None else "test.pdf"
+
+# Rebuild chunks only when the PDF changes
+if st.session_state.get("source_name") != source_name:
+    reader = PdfReader(source)
     text = ""
     for page in reader.pages:
-        text += page.extract_text() + "\n"
+        text += (page.extract_text() or "") + "\n"
+
+    if not text.strip():
+        st.error("No text found in this PDF (it may be a scanned image). Try another PDF.")
+        st.stop()
 
     chunks = []
     size = 500
@@ -20,16 +35,12 @@ def load_everything():
     for i in range(0, len(text), size - overlap):
         chunks.append(text[i:i + size])
 
-    embedder = SentenceTransformer("all-MiniLM-L6-v2")
-    chunk_embeddings = embedder.encode(chunks)
-    client = genai.Client()
-    return chunks, embedder, chunk_embeddings, client
-
-
-chunks, embedder, chunk_embeddings, client = load_everything()
-
-if "messages" not in st.session_state:
+    st.session_state.chunks = chunks
+    st.session_state.chunk_embeddings = embedder.encode(chunks)
+    st.session_state.source_name = source_name
     st.session_state.messages = []
+
+st.caption(f"Chatting with: {source_name}")
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
@@ -42,9 +53,9 @@ if question:
         st.write(question)
 
     q_embedding = embedder.encode(question)
-    scores = util.cos_sim(q_embedding, chunk_embeddings)[0]
+    scores = util.cos_sim(q_embedding, st.session_state.chunk_embeddings)[0]
     top = scores.argsort(descending=True)[:2]
-    context = "\n\n".join(chunks[int(i)] for i in top)
+    context = "\n\n".join(st.session_state.chunks[int(i)] for i in top)
 
     prompt = (
         "Answer the question using ONLY the context below. "
